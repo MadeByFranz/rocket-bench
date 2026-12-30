@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rocket bench</title>
+<meta name="claude:search" content="A model rocket design and flight simulator that runs in the browser, similar to OpenRocket. Set the nose, tube, fins, motor and parachute, and see stability, altitude, a safety check, a motor comparison and a flight chart update live. It exports printable STL parts. An upright drawing of the rocket on sky blue stays beside the sliders and redraws as they move.">
+<meta name="description" content="Design a model rocket, check that it is stable, and simulate the flight in your browser.">
+<meta property="og:title" content="Rocket bench">
+<meta property="og:description" content="Design a model rocket, check that it is stable, and simulate the flight in your browser.">
+<meta property="og:url" content="https://madebyfranz.github.io/rocket-bench/">
+<meta property="og:type" content="website">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--sky:light-dark(#4db4ee,#103a5c);--bg:light-dark(#fff,#0b1c2b);--ink:light-dark(#0d1b26,#eef5fa);--mut:light-dark(#4b5b67,#a9bccb);--line:light-dark(#d3dade,#28455c);--red:light-dark(#d92b12,#ff6a4d);--soft:light-dark(#eef3f5,#132c41);--ok:light-dark(#10693f,#6bd6a0);--warn:light-dark(#8a5300,#ffc163);--bar:light-dark(#4db4ee,#3d8fc4);--skyink:light-dark(#071a28,#eef5fa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,6vw,46px)}h2{font-size:27px;margin-bottom:14px}h3{font-size:19px}
+p{margin:0 0 10px;max-width:66ch}small,.mut{color:var(--mut);font-size:14px}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+section{padding-block:32px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:0 14px;cursor:pointer}
+button.main{background:var(--red);border-color:var(--red);color:light-dark(#fff,#20100b);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--sky);color:var(--skyink);padding-block:16px}
+.top .in{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+.bar{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg)}
+.bar .in{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-block:8px}
+.bar b{display:block;font:700 clamp(19px,4.6vw,30px)/1.1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar span{font-size:13px;white-space:nowrap}
+.ctl{background:var(--soft);padding:0}
+.bench{display:grid;grid-template-columns:clamp(124px,27vw,300px) minmax(0,1fr);gap:clamp(14px,3vw,40px)}
+.rail{background:var(--sky);margin-left:calc(-1*max(16px,4vw))}
+@media(min-width:1348px){.rail{margin-left:calc(-50vw + 580px)}}
+#draw{display:block;position:sticky;top:66px;width:100%;height:min(calc(100vh - 80px),620px)}
+#draw text{font:600 13px Barlow,sans-serif;fill:var(--skyink);paint-order:stroke;stroke:var(--sky);stroke-width:4px;stroke-linejoin:round}
+.side{padding-block:18px 24px}
+.chips{display:none;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chips button{padding:0 4px;font-size:15px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.groups{display:grid;gap:26px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.g h3{margin-bottom:8px}
+.p{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:0 10px;align-items:center;padding:4px 0 6px}
+.p label{font-size:15px;line-height:1.2}
+.p input[type=range]{grid-column:1/3;width:100%;height:36px;margin:0;accent-color:var(--red)}
+.p input[type=number]{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 8px;font-size:16px;text-align:right}
+.p.sel{grid-template-columns:minmax(0,1fr);gap:4px}.p.sel select{width:100%;font-size:16px;padding:0 8px}
+@media(max-width:820px){.chips{display:grid;grid-template-columns:repeat(3,auto)}.top{padding-block:12px}.top h1{font-size:28px}.top .row{width:100%;flex-wrap:nowrap}#preset{flex:1;min-width:0}.g{display:none}.g.on{display:block}.groups{min-height:min(calc(100vh - 220px),470px);align-content:start}}
+</style>
+<header class="top"><div class="in"><h1>Rocket bench</h1>
+  <div class="row"><select id="preset" aria-label="Load a design"></select><button id="undo" disabled>Undo</button><button id="save">Save</button></div></div></header>
+<div class="bar"><div class="in" id="figs"></div></div>
+<section class="ctl"><div class="in bench">
+  <div class="rail"><svg id="draw" role="img" aria-label="The rocket, standing upright"></svg></div>
+  <div class="side"><div class="chips" id="chips" role="group" aria-label="Part to change"></div><div class="groups" id="groups"></div></div>
+</div></section>
+
+<style>
+.two{display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
+#checks{list-style:none;margin:0;padding:0}
+#checks li{display:grid;grid-template-columns:74px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+#checks b{font-weight:600}#checks .s{font-weight:600}
+.good .s{color:var(--ok)}.warn .s{color:var(--warn)}.bad .s{color:var(--red)}
+#checks li.bad{background:var(--soft);margin-inline:-10px;padding-inline:10px}
+#verdict{font-weight:600;font-size:18px}
+#chart{display:block;width:100%;height:300px}
+svg text{font:14px Barlow,sans-serif;fill:var(--ink)}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label.f{display:block;font-size:14px;color:var(--mut)}label.f select{display:block;width:100%;margin-top:4px;color:var(--ink);font-size:16px}
+</style>
+<section class="in">
+  <div class="two">
+    <div><h2>Ready to fly?</h2><p id="verdict"></p><ul id="checks"></ul></div>
+    <div><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Flight</h2><button id="play" class="main">Launch</button></div>
+      <svg id="chart" role="img" aria-label="Altitude over time"></svg><p class="mut" id="flightnote"></p></div>
+  </div>
+</section>
+
+<style>
+.lad{display:grid;gap:4px}
+.lad button{display:grid;grid-template-columns:104px minmax(0,1fr) 64px;gap:10px;align-items:center;border:0;padding:0 6px;text-align:left;background:none;width:100%}
+.lad button[aria-pressed=true]{background:var(--soft);font-weight:600}
+.lad i{display:block;height:20px;background:var(--bar);position:relative}
+.lad .over i{background:var(--red)}
+.lad .tr{position:relative}.lad .cl{position:absolute;top:-12px;bottom:-12px;width:2px;background:var(--ink)}
+.lad em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<section class="in" id="ladsec"><h2 id="ladh">Same rocket, every motor</h2><p class="mut" id="ladp"></p><div class="lad" id="ladder"></div></section>
+
+<style>
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:20px}
+.parts div{border-top:3px solid var(--bar);padding-top:10px}
+table{border-collapse:collapse;width:100%;max-width:560px}td{padding:6px 0;border-bottom:1px solid var(--line)}td+td{text-align:right;font-variant-numeric:tabular-nums}
+textarea{width:100%;height:110px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;font:14px/1.4 ui-monospace,monospace}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;max-width:90vw;z-index:9}
+.last{border-top:1px solid var(--line)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+summary::before{content:"+";width:22px}details[open] summary::before{content:"–"}
+</style>
+<section class="in two" id="partsec">
+  <div><h2>Print the parts</h2>
+    <div class="parts" id="parts"></div>
+    <p class="mut" style="margin-top:14px">STL files in millimetres. Use PETG or ASA for the fins, motor mount and any printed body, because PLA softens near the motor. Check each fit before flying.</p></div>
+  <div><h2>Weight</h2><table id="weights"></table></div>
+</section>
+<section class="in last">
+  <details><summary>Copy or load a design</summary><p class="mut">Copy this text to share a design. To load one, paste it here.</p><textarea id="json" aria-label="Design as text" spellcheck="false"></textarea><div class="row" style="margin-top:8px"><button id="copy">Copy</button><button id="load">Load pasted design</button></div></details>
+  <details><summary>How accurate is it?</summary>
+    <p>For motor rockets, the altitude came within 2% of OpenRocket on the five flights in its “A simple model rocket” example, using identical motor data and rocket weight. Real flights often differ more than that, because of finish, wind and motor variation.</p>
+    <p>It covers single-stage rockets with one 18 mm motor and three or more straight-edged fins. Stability is for a rocket flying straight, before any wind effect. It does not model tumbling, so ignore the flight of an unstable design.</p>
+    <p class="mut">Methods: Barrowman equations and the drag build-up in the OpenRocket technical documentation. Motor curves: ThrustCurve.org. Field sizes: NAR Model Rocket Safety Code.</p></details>
+</section>
+<div id="msg" role="status" hidden></div>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), K = window.Rocket, esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const mats = { card: 'Cardboard', balsa: 'Balsa', ply: 'Birch ply', pla: 'PLA print', petg: 'PETG print', asa: 'ASA print', ps: 'Polystyrene' };
+const opt = a => Object.fromEntries(a.map(k => [k, mats[k]]));
+// key, label, unit, min, max, step   |   key, label, {choices}
+const FORM = [
+    ['Nose', ['nose', 'Shape', { ogive: 'Ogive', ellipse: 'Rounded', parabola: 'Parabolic', cone: 'Cone' }], ['noseL', 'Length', 'mm', 30, 200, 1], ['noseWall', 'Wall', 'mm', .8, 3, .1], ['noseMat', 'Material', opt(['pla', 'petg', 'asa', 'balsa', 'ps'])], ['noseWeight', 'Added nose weight', 'g', 0, 40, .5]],
+    ['Body tube', ['dia', 'Outside diameter', 'mm', 24, 60, .5], ['tubeL', 'Length', 'mm', 150, 800, 5], ['tubeWall', 'Wall', 'mm', .4, 2, .1], ['tubeMat', 'Material', opt(['card', 'pla', 'petg', 'asa'])]],
+    ['Fins', ['fins', 'Number', '', 3, 6, 1], ['root', 'Root length', 'mm', 20, 120, 1], ['tip', 'Tip length', 'mm', 5, 120, 1], ['span', 'Height from body', 'mm', 15, 100, 1], ['sweep', 'Sweep back', 'mm', 0, 100, 1], ['finT', 'Thickness', 'mm', 1, 4, .1], ['finMat', 'Material', opt(['balsa', 'ply', 'card', 'pla', 'petg', 'asa'])]],
+    ['Parachute and load', ['chute', 'Parachute diameter', 'mm', 100, 900, 10], ['payload', 'Payload, such as a logger', 'g', 0, 80, 1], ['mountMass', 'Motor mount', 'g', 2, 20, .5], ['weighed', 'Real empty weight, 0 if unknown', 'g', 0, 300, .5], ['rough', 'Surface', { 20: 'Smooth paint', 60: 'Normal', 150: 'Raw print' }]],
+    ['Launch site', ['rod', 'Rod length', 'm', .6, 2, .1], ['angle', 'Rod tilt downwind', '°', 0, 20, 1], ['wind', 'Wind', 'm/s', 0, 9, .5], ['ceiling', 'Height limit', 'm', 50, 500, 5], ['field', 'Shortest side of field', 'm', 20, 400, 5]]
+];
+const base = { nose: 'ogive', noseL: 90, noseWall: 1.2, noseMat: 'petg', noseWeight: 0, dia: 26, tubeL: 280, tubeWall: .5, tubeMat: 'card', fins: 3, root: 50, tip: 30, span: 34, sweep: 25, finT: 2, finMat: 'balsa', chute: 250, payload: 0, mountMass: 6, weighed: 0, rough: 60, rod: 1, angle: 0, wind: 2, ceiling: 120, field: 80, motor: 'Klima A6-4' };
+const PRESETS = { 'First flight': base,
+  'Printed nose and fins': { ...base, finMat: 'petg', finT: 1.6, root: 45, tip: 28, span: 32, noseWall: 1, tubeL: 320, noseWeight: 2, rod: 1.2 },
+  'Everything printed': { ...base, dia: 25, noseL: 75, noseWall: .8, noseMat: 'pla', tubeL: 220, tubeWall: .8, tubeMat: 'asa', finMat: 'asa', finT: 1.2, root: 40, tip: 24, span: 30, sweep: 22, noseWeight: 6, rod: 1.2 },
+  'Flight logger': { ...base, dia: 35, noseL: 110, tubeL: 420, payload: 20, span: 34, root: 55, tip: 32, sweep: 28, rod: 1.5, mountMass: 9, chute: 450, motor: 'Klima C6-5', ceiling: 310, field: 220 } };
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('rocketbench.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('rocketbench.' + k, JSON.stringify(v)); return true; } catch { return false; } } };
+let S, group = 0, past = [], saved = store.get('saved', []), R, timer, anim;
+const cur = () => S.motor;
+const n = (v, d = 0) => v.toFixed(d);
+function say(t) { $('msg').textContent = t; $('msg').hidden = false; clearTimeout(say.t); say.t = setTimeout(() => $('msg').hidden = true, 3500); }
+
+// keep only known fields, inside their limits
+function clean(d) {
+  const out = { ...base };
+  for (const [, ...ps] of FORM) for (const p of ps) { const v = d?.[p[0]]; if (v === undefined) continue;
+    if (typeof p[2] === 'object') { if (String(v) in p[2]) out[p[0]] = isNaN(v) ? v : +v; }
+    else if (Number.isFinite(+v)) out[p[0]] = Math.min(p[4], Math.max(p[3], +v)); }
+  if (K.motorOptions.some(o => o.id === d?.motor)) out.motor = d.motor;
+  return out;
+}
+const remember = () => { const j = JSON.stringify(S); if (past.at(-1) !== j) past.push(j); if (past.length > 60) past.shift(); $('undo').disabled = false; };
+
+function form() {
+  const row = ([k, l, u, a, b, st]) => typeof u === 'object'
+    ? `<div class="p sel"><label for="c-${k}">${l}</label><select id="c-${k}">${Object.entries(u).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div>`
+    : `<div class="p"><label for="n-${k}">${l}${u ? ', ' + u : ''}</label><input type="number" id="n-${k}" min="${a}" max="${b}" step="${st}" inputmode="decimal"><input type="range" id="c-${k}" aria-label="${l}" min="${a}" max="${b}" step="${st}"></div>`;
+  const motor = `<div class="p sel"><label for="c-motor">18 mm motor</label><select id="c-motor">${['Klima', 'Estes'].map(k => `<optgroup label="${k}">${K.motorOptions.filter(o => o.m.maker === k).map(o => `<option value="${o.id}">${o.code}, ${n(o.m.impulse, 1)} Ns</option>`).join('')}</optgroup>`).join('')}</select></div><p class="mut" id="motorinfo"></p>`;
+  $('groups').innerHTML = [...FORM.map(([h, ...ps]) => [h, ps.map(row).join('') + (h === 'Body tube' ? '<p class="mut" id="tubeinfo"></p>' : '')]), ['Motor', motor]].map(([h, x]) => `<div class="g"><h3>${h}</h3>${x}</div>`).join('');
+  $('chips').innerHTML = ['Nose', 'Body', 'Fins', 'Chute', 'Site', 'Motor'].map((t, i) => `<button data-g="${i}">${t}</button>`).join('');
+  show(group); presets(); fillForm();
+}
+function show(i) { group = i; [...$('groups').children].forEach((g, j) => g.classList.toggle('on', i === j)); [...$('chips').children].forEach((b, j) => b.setAttribute('aria-pressed', i === j)); }
+const mine = () => saved.filter(s => s.mode === 'motor');
+function presets() {
+  $('preset').innerHTML = '<option value="">Load a design</option><optgroup label="Examples">' + Object.keys(PRESETS).map(k => `<option value="p:${esc(k)}">${esc(k)}</option>`).join('') + '</optgroup>' + (mine().length ? '<optgroup label="Saved here">' + mine().map(s => `<option value="s:${esc(s.name)}">${esc(s.name)}</option>`).join('') + '</optgroup>' : '');
+}
+function fillForm(skip) { const d = cur(); for (const k in d) for (const p of ['c-', 'n-']) { const e = $(p + k); if (e && e !== skip) e.value = d[k]; } }
+
+/* ---------- drawing ---------- */
+function drawRocket() {
+  const svg = $('draw'), W = svg.clientWidth, H = svg.clientHeight, d = cur(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const tot = d.noseL + d.tubeL, over = Math.max(0, d.sweep + d.tip - d.root), k = Math.min((H - 84) / (tot + over), (W - 20) / (d.dia + 2 * d.span));
+  const r = d.dia / 2 * k, x = W / 2, slim = W < 190, y0 = 40 + (slim ? 0 : (H - 84 - (tot + over) * k) / 2), Y = v => y0 + v * k, xf = tot - d.root;
+  let a = '', b = ''; for (let i = 0; i <= 30; i++) { const rr = K.noseR(d.nose, i / 30, d.noseL, d.dia / 2) * r, y = Y(d.noseL * i / 30); a += `${i ? 'L' : 'M'}${x - rr} ${y}`; b = `L${x + rr} ${y}` + b; }
+  const fin = s => `M${x + s * r} ${Y(xf)}L${x + s * (r + d.span * k)} ${Y(xf + d.sweep)}V${Y(xf + d.sweep + d.tip)}L${x + s * r} ${Y(tot)}Z`;
+  const cg = Y(R.f.cg * 1000), cp = Y(R.b.cp * 1000), rr = Math.min(7, Math.max(4.5, r * .7));
+  svg.innerHTML = `<path d="${fin(-1)}${fin(1)}" fill="var(--red)" stroke="#0d1b26" stroke-opacity=".25"/>
+    <rect x="${x - r}" y="${Y(d.noseL)}" width="${2 * r}" height="${d.tubeL * k}" fill="${d.tubeMat === 'card' ? '#f3e6cf' : '#fff'}"/><rect x="${x + r * .35}" y="${Y(d.noseL)}" width="${r * .65}" height="${d.tubeL * k}" fill="#0d1b26" fill-opacity=".13"/>
+    <path d="${a}${b}Z" fill="var(--red)"/><rect x="${x - r}" y="${Y(d.noseL + 10)}" width="${2 * r}" height="${Math.max(5, 12 * k)}" fill="#0d1b26"/>
+    <rect x="${x - 9 * k}" y="${Y(tot + 3 - 70)}" width="${18 * k}" height="${70 * k}" fill="none" stroke="#0d1b26" stroke-dasharray="4 3"/>
+    <rect x="${x - 1.5}" y="${Y(xf)}" width="3" height="${d.root * k}" fill="#0d1b26"/>
+    <circle cx="${x}" cy="${cg}" r="${rr}" fill="#fff" stroke="#0d1b26" stroke-width="2"/><path d="M${x} ${cg}V${cg - rr}A${rr} ${rr} 0 0 1 ${x + rr} ${cg}ZM${x} ${cg}V${cg + rr}A${rr} ${rr} 0 0 1 ${x - rr} ${cg}Z" fill="#0d1b26"/>
+    <circle cx="${x}" cy="${cp}" r="${rr}" fill="#fff" stroke="#0d1b26" stroke-width="2"/><circle cx="${x}" cy="${cp}" r="${rr * .36}" fill="#0d1b26"/>
+    <text x="${x - r - 4}" y="${cg + 4}" text-anchor="end">${slim ? 'CG' : 'Balance (CG)'}</text><text x="${x + r + 4}" y="${cp + 4}">${slim ? 'CP' : 'Pressure (CP)'}</text>
+    <text x="${x}" y="22" text-anchor="middle">${n(tot)} mm, ${n(R.f.liftoff * 1000)} g</text>`;
+}
+
+function chart(at) {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight, f = R.f, c = cur().ceiling, m = { l: 40, r: 10, t: 20, b: 28 };
+  const top = Math.max(f.apogee * 1.18, c <= f.apogee * 2.2 ? c * 1.12 : 0, 5), tm = f.tLand, X = t => m.l + (W - m.l - m.r) * t / tm, Y = z => H - m.b - (H - m.t - m.b) * z / top;
+  const step = s => { const p = 10 ** Math.floor(Math.log10(s / 4)); return [1, 2, 5, 10].map(q => q * p).find(q => s / q <= 5); }, ys = step(top), xs = step(tm);
+  const burn = K.findMotor(cur().motor).m.burn, line = (a, b) => f.path.filter(p => p[0] >= a - .06 && p[0] <= b + .06).map((p, i) => `${i ? 'L' : 'M'}${n(X(p[0]), 1)} ${n(Y(p[2]), 1)}`).join('');
+  let g = ''; for (let z = 0; z <= top; z += ys) g += `<path d="M${m.l} ${Y(z)}H${W - m.r}" stroke="var(--line)"/><text x="${m.l - 6}" y="${Y(z) + 5}" text-anchor="end">${+z.toFixed(1)}</text>`;
+  for (let t = 0; t <= tm; t += xs) g += `<text x="${X(t)}" y="${H - 6}" text-anchor="middle">${+t.toFixed(1)}${t ? '' : ' s'}</text>`;
+  const area = f.path.map((p, i) => `${i ? 'L' : 'M'}${n(X(p[0]), 1)} ${n(Y(p[2]), 1)}`).join('') + `L${X(tm)} ${Y(0)}Z`;
+  let pt = ''; if (at !== undefined) { const p = f.path.find(p => p[0] >= at) || f.path.at(-1); pt = `<circle cx="${X(p[0])}" cy="${Y(p[2])}" r="7" fill="var(--red)" stroke="var(--bg)" stroke-width="2"/>`; $('play').textContent = `${n(p[2])} m, ${n(p[3])} m/s`; }
+  const ax = X(f.tApo), right = ax > W * .6;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g + `<path d="${area}" fill="var(--bar)" fill-opacity=".45"/><path d="${line(burn, tm)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/><path d="${line(0, burn)}" fill="none" stroke="var(--red)" stroke-width="5"/>` +
+    (c < top ? `<path d="M${m.l} ${Y(c)}H${W - m.r}" stroke="var(--red)" stroke-width="2" stroke-dasharray="7 5"/><text x="${W - m.r}" y="${Y(c) - 6}" text-anchor="end">${c} m limit</text>` : '') +
+    `<text x="${ax + (right ? -8 : 10)}" y="${Y(f.apogee) + (c < top && c > f.apogee && Y(f.apogee) - Y(c) < 24 ? 22 : -7)}" text-anchor="${right ? 'end' : 'start'}" style="font-weight:600">Top ${n(f.apogee)} m</text>` + pt;
+}
+
+/* ---------- checks ---------- */
+const FIELD = { A: 30, B: 60, C: 120, D: 150 };
+function checks() {
+  const d = cur(), f = R.f, out = [], add = (s, t, x) => out.push([s, t, x]);
+  const need = Math.ceil(2 * Math.abs(f.xLand) / 5) * 5;
+  const h = f.apogee > d.ceiling ? ['bad', 'Height', `${n(f.apogee)} m breaks your ${d.ceiling} m limit. Use a smaller motor.`] : f.apogee > d.ceiling * .9 ? ['warn', 'Height', `${n(f.apogee)} m is close to your ${d.ceiling} m limit.`] : ['good', 'Height', `${n(f.apogee)} m, under your ${d.ceiling} m limit.`];
+  const land = () => { const v = f.vLand; add(v > 8 ? 'bad' : v > 6 ? 'warn' : 'good', 'Landing', v > 6 ? `${n(v, 1)} m/s is hard. Use a bigger parachute.` : `${n(v, 1)} m/s under the parachute.`); };
+  {
+    const o = K.findMotor(d.motor), s = f.stability, nar = FIELD[o.m.name[0]];
+    if (!f.ok) add('bad', 'Lift-off', 'The motor cannot get this rocket off the rod. Make it lighter or use a stronger motor.');
+    else {
+      add(s < 1 ? 'bad' : s > 3 ? 'warn' : 'good', 'Stability', s < 1 ? `${n(s, 1)} calibers is unstable. Add nose weight or bigger fins.` : s > 3 ? `${n(s, 1)} calibers. It will turn into the wind, so fly in calm air.` : `${n(s, 1)} calibers: the balance point (CG) is ahead of the pressure point (CP). Aim for 1 to 3.`);
+      add(f.rodV < 12 ? 'bad' : f.rodV < 15 ? 'warn' : 'good', 'Rod speed', f.rodV < 15 ? `${n(f.rodV, 1)} m/s is slow. Aim for 15 with less weight, a longer rod or more thrust.` : `${n(f.rodV, 1)} m/s when it leaves the rod.`);
+      add(...h);
+      const early = f.tEject < f.tApo - .05, e = f.ejV;
+      if (f.noChute) add('bad', 'Parachute', 'It lands before the parachute opens. Choose a shorter delay.');
+      else add(e > 15 ? 'bad' : e > 10 ? 'warn' : 'good', 'Parachute', `Opens ${n(Math.abs(f.tEject - f.tApo), 1)} s ${early ? 'before' : 'after'} the top at ${n(e)} m/s.` + (e > 10 ? ` The best delay is about ${n(f.bestDelay)} s.` : ''));
+      land();
+      const fd = Math.max(nar, need); add(d.field < fd ? 'bad' : 'good', 'Field', d.field < fd ? `Needs about ${fd} × ${fd} m for ${o.m.name[0] === 'A' ? 'an' : 'a'} ${o.m.name[0]} motor and this wind.` : `${d.field} m is enough. It lands about ${n(Math.abs(f.xLand))} m away.`);
+    }
+  }
+  const w = { good: 'Good', warn: 'Careful', bad: 'Fix' }, bad = out.filter(o => o[0] === 'bad').length, wr = out.filter(o => o[0] === 'warn').length; R.bad = bad;
+  $('checks').innerHTML = out.map(([s, t, x]) => `<li class="${s}"><span class="s">${w[s]}</span><span><b>${t}.</b> ${x}</span></li>`).join('');
+  $('verdict').textContent = bad ? `Not yet: ${bad} thing${bad > 1 ? 's' : ''} to fix.` : wr ? `Passes, with ${wr} thing${wr > 1 ? 's' : ''} to watch.` : 'The design passes every check here.';
+}
+
+function ladder() {
+  const d = cur(), env = { ...d, quick: 1 }, L = K.motorOptions.map(o => ({ o, f: K.fly(R.b, o, env) })), top = Math.max(d.ceiling, ...L.map(l => l.f.apogee)) * 1.03;
+  $('ladp').textContent = `The vertical line is your ${d.ceiling} m limit. Tap a motor to use it.`;
+  $('ladder').innerHTML = L.map(({ o, f }) => `<button data-m="${o.id}" aria-pressed="${o.id === d.motor}" class="${f.apogee > d.ceiling ? 'over' : ''}"><span>${o.id}</span><span class="tr"><i style="width:${f.ok ? f.apogee / top * 100 : 0}%"></i><span class="cl" style="left:${d.ceiling / top * 100}%"></span></span><em>${f.ok ? n(f.apogee) + ' m' : 'Too weak'}</em></button>`).join('');
+}
+const PARTS = [['tube', 'Body tube', '', K.tubeMesh, d => d.tubeMat], ['coupler', 'Tube joiner', 'Glue it inside, half in each section.', K.couplerMesh, d => d.tubeMat], ['nose', 'Nose cone', 'Print point up. The shoulder slides into the tube.', K.noseMesh, d => mats[d.noseMat].includes('print') ? d.noseMat : 'petg'], ['fins', 'Fin sleeve', 'Slides over the tube end and is glued on.', K.finCanMesh, d => mats[d.finMat].includes('print') ? d.finMat : 'petg'], ['mount', 'Motor mount', 'Holds an 18 × 70 mm motor against a front stop.', K.mountMesh, () => 'petg']];
+function partsList() {
+  const d = cur();
+  const card = d.tubeMat === 'card', sec = K.tubeSections(d), size = `${n(d.dia, 1)} mm outside, ${n(d.dia - 2 * d.tubeWall, 1)} mm inside`;
+  $('parts').innerHTML = PARTS.map(([id, t, x, fn, mt]) => { if (id === 'coupler' && (card || sec < 2)) return '';
+    if (id === 'tube' && card) return `<div><h3>Body tube</h3><p class="mut">Buy a cardboard tube, ${size}, and cut it to ${d.tubeL} mm. To print it instead, change the body material.</p></div>`;
+    if (id === 'tube') x = sec > 1 ? `Print ${sec} sections of ${n(d.tubeL / sec)} mm, standing up.` : 'Print standing up.';
+    if (id === 'coupler' && sec > 2) x = `Print ${sec - 1}. ` + x; const T = fn(d); if (!T) return `<div><h3>${t}</h3><p class="mut">Tube too narrow for rings.</p></div>`;
+    const m = mt(d); return `<div><h3>${t}</h3><p class="mut">${x} About ${n(K.meshVolume(T) / 1000 * K.MATERIALS[m].rho / 1000, 1)} g solid ${mats[m].replace(' print', '')}.</p><button data-stl="${id}">Save STL</button></div>`; }).join('');
+  $('weights').innerHTML = R.b.parts.map(p => `<tr><td>${p.name}</td><td>${n(p.m * 1000, 1)} g</td></tr>`).join('') + `<tr><td><b>Empty, calculated</b></td><td><b>${n(R.b.calcDry * 1000, 1)} g</b></td></tr>` + (d.weighed ? `<tr><td><b>Empty, weighed (used)</b></td><td><b>${n(d.weighed, 1)} g</b></td></tr>` : '') + `<tr><td>Motor</td><td>${n(K.findMotor(d.motor).m.mass, 1)} g</td></tr>`;
+}
+
+function update(slow = true) {
+  stop(); const d = cur();
+  const b = K.build(d), f = K.fly(b, K.findMotor(d.motor), d); R = { b, f };
+  const A = [[n(f.apogee) + ' m', 'Height'], [n(f.stability, 1) + ' cal', 'Stability'], [n(f.vMax * 3.6) + ' km/h', 'Top speed']];
+  checks();
+  $('figs').innerHTML = [...A, [R.bad ? R.bad + ' to fix' : 'Passes', 'Checks']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  drawRocket(); chart();
+  { const o = K.findMotor(d.motor); $('motorinfo').textContent = `Burns ${n(o.m.burn, 1)} s, peaks at ${n(o.m.peak)} N, weighs ${n(o.m.mass, 1)} g. The delay before the parachute is ${o.delay} s.`; $('flightnote').textContent = `Red is the ${n(o.m.burn, 1)} s motor burn. Peak acceleration ${n(f.aMax / 9.81)} g.`; }
+  $('tubeinfo').textContent = d.tubeMat === 'card' ? `Off-the-shelf cardboard tube, ${n(d.dia - 2 * d.tubeWall, 1)} mm inside. Match these sizes to the tube you buy.` : `Printed in ${K.tubeSections(d)} section${K.tubeSections(d) > 1 ? 's' : ''}. A cardboard tube this size would be lighter.`;
+  clearTimeout(timer); timer = setTimeout(() => { ladder(); partsList(); $('json').value = JSON.stringify({ mode: 'motor', ...cur() }); store.set('state', S); }, slow ? 180 : 0);
+}
+function stop() { cancelAnimationFrame(anim); anim = 0; $('play').textContent = 'Launch'; }
+$('play').onclick = () => { if (anim) { stop(); chart(); return; } const t0 = performance.now(), T = R.f.tLand, sp = Math.max(1, T / 9);
+  const tick = now => { const t = (now - t0) / 1000 * sp; if (t >= T) { stop(); chart(); return; } chart(t); anim = requestAnimationFrame(tick); }; anim = requestAnimationFrame(tick); };
+
+let editing = '';
+function edit(e, done) {
+  const t = e.target, k = t.id.slice(2), d = cur(); if (!(k in d) || !t.id.match(/^[cn]-/)) return;
+  if (t.type === 'number' && !done && (t.value === '' || +t.value < +t.min || +t.value > +t.max)) return;
+  let v = t.tagName === 'SELECT' ? (isNaN(t.value) ? t.value : +t.value) : Math.min(+t.max, Math.max(+t.min, +t.value || 0));
+  if (editing !== k) { remember(); editing = k; }
+  if (v !== d[k]) { d[k] = v; update(); } fillForm(done ? null : t); if (done) editing = '';
+}
+$('groups').addEventListener('input', e => edit(e, false)); $('groups').addEventListener('change', e => edit(e, true));
+$('ladder').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { remember(); cur().motor = b.dataset.m; fillForm(); update(false); } };
+$('chips').onclick = e => { const g = e.target.dataset.g; if (g) show(+g); };
+$('undo').onclick = () => { const j = past.pop(); if (j) { S = JSON.parse(j); form(); update(false); } $('undo').disabled = !past.length; };
+$('preset').onchange = e => { const v = e.target.value; if (!v) return; const name = v.slice(2), d = v[0] === 'p' ? PRESETS[name] : mine().find(s => s.name === name)?.d; if (d) { remember(); S.motor = clean(d); fillForm(); update(false); say(`Loaded ${name}`); } e.target.value = ''; };
+$('save').onclick = () => { const t = new Date(), name = `${cur().motor}, ${t.getDate()}.${t.getMonth() + 1}. ${String(t.getHours()).padStart(2, 0)}:${String(t.getMinutes()).padStart(2, 0)}`; saved = [{ name, mode: 'motor', d: { ...cur() } }, ...saved.filter(s => s.name !== name)].slice(0, 30); const ok = store.set('saved', saved); presets(); say(ok ? `Saved as ${name}` : 'Saved until you close this page'); };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('json').value); say('Copied'); } catch { $('json').select(); say('Select the text and copy it'); } };
+$('load').onclick = () => { try { const d = JSON.parse($('json').value), ok = d && typeof d === 'object' && 'noseL' in d; if (!ok) throw 0; remember(); S.motor = clean(d); form(); update(false); say('Design loaded'); } catch { say('That text is not a design from this page'); } };
+let dl = null; try { window.claude?.use?.('downloads').then(x => dl = x, () => {}); } catch {}
+$('parts').onclick = async e => { const id = e.target.dataset?.stl; if (!id) return; const p = PARTS.find(p => p[0] === id), blob = new Blob([K.toSTL(p[3](cur()))], { type: 'model/stl' }), filename = `rocket-${id}.stl`;
+  if (window.claude) { if (!dl) return say('Saving files is not available in this view'); try { await dl.save({ filename, data: blob }); say('Saved ' + filename); } catch (x) { if (x?.code !== 'declined') say('Could not save the file here. Try a browser on a computer.'); } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+
+function start(d) {
+  const s = d?.S || store.get('state', {}); S = { motor: clean(s.motor) }; group = d?.group || 0;
+  form(); update(false); const size = new ResizeObserver(() => { if (!anim) { drawRocket(); chart(); } }); size.observe($('draw'));
+}
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ S, group })); hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>
