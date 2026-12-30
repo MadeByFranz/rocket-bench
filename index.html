@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Rocket bench</title>
-<meta name="claude:search" content="A model rocket design and flight simulator that runs in the browser, similar to OpenRocket. Set the nose, tube, fins, motor and parachute, and see stability, altitude, a safety check, a motor comparison and a flight chart update live. It exports printable STL parts. An upright drawing of the rocket on sky blue stays beside the sliders and redraws as they move.">
+<meta name="claude:search" content="A model rocket design and flight simulator that runs in the browser, similar to OpenRocket. Set the nose, tube, fins, motor and parachute, and see stability, altitude, a safety check, a motor comparison and a flight chart update live. It exports printable STL parts. An upright drawing of the rocket on sky blue stays beside the sliders and redraws as they move. A Motor lab page teaches how solid motors work, with an animated cutaway, fuel shapes and a quiz.">
 <meta name="description" content="Design a model rocket, check that it is stable, and simulate the flight in your browser.">
 <meta property="og:title" content="Rocket bench">
 <meta property="og:description" content="Design a model rocket, check that it is stable, and simulate the flight in your browser.">
@@ -58,7 +58,9 @@ button:disabled{opacity:.45;cursor:default}
 @media(max-width:820px){.chips{display:grid;grid-template-columns:repeat(3,auto)}.top{padding-block:12px}.top h1{font-size:28px}.top .row{width:100%;flex-wrap:nowrap}#preset{flex:1;min-width:0}.g{display:none}.g.on{display:block}.groups{min-height:min(calc(100vh - 220px),470px);align-content:start}}
 </style>
 <header class="top"><div class="in"><h1>Rocket bench</h1>
-  <div class="row"><select id="preset" aria-label="Load a design"></select><button id="undo" disabled>Undo</button><button id="save">Save</button></div></div></header>
+  <nav class="nav" aria-label="Pages"><a href="#rocket" id="go-rocket" aria-current="page">Rocket</a><a href="#motor-lab" id="go-lab">Motor lab</a></nav>
+  <div class="row" id="tools"><select id="preset" aria-label="Load a design"></select><button id="undo" disabled>Undo</button><button id="save">Save</button></div></div></header>
+<main id="v-rocket">
 <div class="bar"><div class="in" id="figs"></div></div>
 <section class="ctl"><div class="in bench">
   <div class="rail"><svg id="draw" role="img" aria-label="The rocket, standing upright"></svg></div>
@@ -120,6 +122,61 @@ summary::before{content:"+";width:22px}details[open] summary::before{content:"â€
     <p>It covers single-stage rockets with one 18 mm motor and three or more straight-edged fins. Stability is for a rocket flying straight, before any wind effect. It does not model tumbling, so ignore the flight of an unstable design.</p>
     <p class="mut">Methods: Barrowman equations and the drag build-up in the OpenRocket technical documentation. Motor curves: ThrustCurve.org. Field sizes: NAR Model Rocket Safety Code.</p></details>
 </section>
+</main>
+<style>
+.nav{display:flex;border:2px solid var(--skyink);border-radius:8px;overflow:hidden}
+.nav a{padding:0 14px;min-height:40px;display:flex;align-items:center;font-weight:600;text-decoration:none;color:inherit;white-space:nowrap}
+.nav a[aria-current=page]{background:var(--skyink);color:var(--sky)}
+.stage{background:var(--sky);color:var(--skyink);padding-block:8px 26px}
+.stage svg{display:block;width:100%}
+#cut{height:clamp(150px,26vw,250px)}#burncurve{height:220px}
+.stage svg text{fill:var(--skyink)}
+.stage select{color:var(--ink);font-size:16px}
+#scrub{width:100%;height:44px;margin:0;accent-color:var(--red)}
+#phase{font-size:19px;font-weight:600;min-height:3em;margin:6px 0 4px}
+.cls{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;max-width:620px}
+.cls div{height:34px;background:color-mix(in srgb,var(--skyink) 16%,transparent);position:relative;overflow:hidden;border-radius:3px}
+.cls i{position:absolute;inset:0 auto 0 0;background:var(--red)}
+.cls b{position:relative;padding-left:10px;line-height:34px}
+.shape{display:grid;gap:18px 36px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.shape{grid-template-columns:minmax(0,300px) minmax(0,1fr)}}
+#grain{width:100%;max-width:300px;aspect-ratio:1;display:block;margin:auto}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.opts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.opts .right{background:var(--ok);color:var(--bg);border-color:var(--ok)}.opts .wrong{background:var(--red);color:var(--bg);border-color:var(--red)}
+#shapecurve,#duel,#quiz{display:block;width:100%;height:220px}#nozzle{display:block;width:100%;height:clamp(170px,26vw,240px)}
+.duel{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-items:center;font-variant-numeric:tabular-nums}
+.duel b{font:700 24px/1.1 "Barlow Semi Condensed",sans-serif}.duel select{width:100%;padding:0 6px}
+.duel b{white-space:nowrap}@media(max-width:600px){.duel{grid-template-columns:78px minmax(0,1fr) minmax(0,1fr);gap:8px}.duel b{font-size:20px}}.keya{border-bottom:4px solid var(--red)}.keyb{border-bottom:4px solid var(--bar)}
+</style>
+<main id="v-lab" hidden>
+<section class="stage"><div class="in">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Inside a factory-made motor</h2><div class="row"><select id="lab-motor" aria-label="Motor"></select><button id="lab-play" class="main">Ignite</button></div></div>
+  <svg id="cut" role="img" aria-label="Cutaway of a rocket motor burning"></svg>
+  <p id="phase"></p>
+  <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Move through the burn">
+  <svg id="burncurve" role="img" aria-label="Measured thrust over time"></svg>
+  <p style="margin-top:14px"><b>Total impulse</b> is the filled area under the curve. It sets the motor's letter, and each letter covers up to twice the one before.</p>
+  <div class="cls" id="cls"></div>
+  <p class="mut" style="margin:12px 0 0;color:inherit">The curve is measured data. The cutaway is a simplified drawing, not to scale, and time is slowed during the burn.</p>
+</div></section>
+
+<section class="in"><h2>Fuel shape makes the thrust curve</h2>
+  <p>Solid fuel burns only on its open surface. More surface makes more gas, so more thrust. Pick a shape and move the slider to burn it.</p>
+  <div class="opts" id="shapes" role="group" aria-label="Fuel shape"></div>
+  <div class="shape"><canvas id="grain" width="300" height="300" role="img" aria-label="Fuel cross-section"></canvas>
+    <div><svg id="shapecurve" role="img" aria-label="Relative thrust as the fuel burns"></svg><input type="range" id="eat" min="0" max="1000" value="250" aria-label="How much has burned" style="width:100%;height:44px;accent-color:var(--red)"><p id="shapetext" style="min-height:4.5em"></p></div></div>
+  <p class="mut">A teaching picture on a relative scale. It assumes the fuel burns at a steady speed. In a real motor, more surface also raises the pressure, which speeds up the burning.</p>
+</section>
+
+<section class="ctl"><div class="in" style="padding-block:32px"><h2>Guess the burn</h2><p id="q"></p><svg id="quiz" role="img" aria-label="Mystery thrust curve"></svg><div class="opts" id="answers" style="margin-top:12px"></div><p id="verdict2" role="status" style="min-height:4.5em"></p><div class="row"><button id="nextq">Next curve</button><span class="mut" id="score"></span></div></div></section>
+
+<section class="in"><h2>What the nozzle does</h2><svg id="nozzle" role="img" aria-label="Gas speeding up through a nozzle"></svg>
+  <p style="margin-top:12px">Squeezing slow gas speeds it up until it reaches the speed of sound at the throat. Past that point the rule flips, and a widening cone makes it go faster still. The faster the gas leaves, the more push each gram of fuel gives.</p>
+  <p>This is also why damage is dangerous. A crack adds burning surface, pressure rises, and higher pressure makes the fuel burn faster again. The case can burst in an instant, so never open, alter or reuse a single-use motor, and never fly a dropped one.</p></section>
+
+<section class="in last"><h2>Compare two motors on your rocket</h2><svg id="duel" role="img" aria-label="Two thrust curves"></svg><div class="duel" id="dueltable"></div><p class="mut" style="margin-top:14px">Uses the rocket you have open on the Rocket page.</p></section>
+</main>
 <div id="msg" role="status" hidden></div>
 
 <script src="engine.js"></script>
@@ -176,7 +233,7 @@ function fillForm(skip) { const d = cur(); for (const k in d) for (const p of ['
 
 /* ---------- drawing ---------- */
 function drawRocket() {
-  const svg = $('draw'), W = svg.clientWidth, H = svg.clientHeight, d = cur(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const svg = $('draw'), W = svg.clientWidth, H = svg.clientHeight, d = cur(); if (!W) return; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const tot = d.noseL + d.tubeL, over = Math.max(0, d.sweep + d.tip - d.root), k = Math.min((H - 84) / (tot + over), (W - 20) / (d.dia + 2 * d.span));
   const r = d.dia / 2 * k, x = W / 2, slim = W < 190, y0 = 40 + (slim ? 0 : (H - 84 - (tot + over) * k) / 2), Y = v => y0 + v * k, xf = tot - d.root;
   let a = '', b = ''; for (let i = 0; i <= 30; i++) { const rr = K.noseR(d.nose, i / 30, d.noseL, d.dia / 2) * r, y = Y(d.noseL * i / 30); a += `${i ? 'L' : 'M'}${x - rr} ${y}`; b = `L${x + rr} ${y}` + b; }
@@ -194,6 +251,7 @@ function drawRocket() {
 }
 
 function chart(at) {
+  if (!$('chart').clientWidth) return;
   const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight, f = R.f, c = cur().ceiling, m = { l: 40, r: 10, t: 20, b: 28 };
   const top = Math.max(f.apogee * 1.18, c <= f.apogee * 2.2 ? c * 1.12 : 0, 5), tm = f.tLand, X = t => m.l + (W - m.l - m.r) * t / tm, Y = z => H - m.b - (H - m.t - m.b) * z / top;
   const step = s => { const p = 10 ** Math.floor(Math.log10(s / 4)); return [1, 2, 5, 10].map(q => q * p).find(q => s / q <= 5); }, ys = step(top), xs = step(tm);
@@ -291,6 +349,7 @@ $('parts').onclick = async e => { const id = e.target.dataset?.stl; if (!id) ret
 function start(d) {
   const s = d?.S || store.get('state', {}); S = { motor: clean(s.motor) }; group = d?.group || 0;
   form(); update(false); const size = new ResizeObserver(() => { if (!anim) { drawRocket(); chart(); } }); size.observe($('draw'));
+  if (!window.Bench) { window.Bench = { design: cur, use(id) { remember(); cur().motor = id; fillForm(); update(false); } }; const lab = document.createElement('script'); lab.src = 'motor-lab.js'; document.body.append(lab); }
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ S, group })); hot?.ready ? hot.ready(start) : start(hot?.data);
 }
